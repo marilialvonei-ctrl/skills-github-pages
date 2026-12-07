@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>LS SEARCH</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script>tailwind.config={darkMode:'class',theme:{extend:{colors:{forest:{950:'#010804',900:'#03140a',800:'#072613',700:'#0e4422'}}}}}</script>
+<style>
+.sidebar-transition{transition:transform .3s cubic-bezier(.16,1,.3,1)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.animate-fade-in{animation:fadeIn .3s ease forwards}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#072613;border-radius:2px}
+</style>
+</head>
+<body id="app-body" class="bg-forest-950 text-slate-200 min-h-screen flex flex-col font-sans selection:bg-emerald-500/20 selection:text-emerald-300">
+
+<div id="login-screen" class="fixed inset-0 bg-forest-950 z-40 flex items-center justify-center p-4">
+<div class="w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 shadow-2xl animate-fade-in space-y-5">
+<div class="flex flex-col items-center space-y-2">
+<div class="w-10 h-10 rounded-xl bg-forest-900 border border-emerald-900/50 flex items-center justify-center text-emerald-400"><i class="fa-solid fa-fingerprint text-sm"></i></div>
+</div>
+<form onsubmit="handleLogin(event)" class="space-y-3">
+<div class="space-y-1"><label class="block text-[9px] font-bold text-emerald-500/70 uppercase">Usuário</label><input type="text" id="login-user" placeholder="usuário" class="w-full bg-black/60 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none focus:border-emerald-400" required></div>
+<div class="space-y-1"><label class="block text-[9px] font-bold text-emerald-500/70 uppercase">Senha</label><input type="password" id="login-pass" placeholder="••••••" class="w-full bg-black/60 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none focus:border-emerald-400" required></div>
+<div id="login-error" class="hidden text-center text-[10px] text-rose-400 font-mono">Credenciais inválidas para o administrador.</div>
+<button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl transition-all text-xs mt-1">ENTRAR</button>
+</form>
+</div></div>
+
+<div id="admin-app" class="hidden flex-1 flex flex-col min-h-screen bg-forest-950">
+<header class="bg-forest-950/80 border-b border-forest-900 px-5 py-3.5 flex items-center justify-between sticky top-0 z-40">
+<div class="flex items-center space-x-3">
+<button id="admin-menu-btn" class="w-9 h-9 rounded-xl bg-forest-900 border border-emerald-900/30 text-emerald-400 hover:text-white flex items-center justify-center text-xs"><i class="fa-solid fa-bars"></i></button>
+<span id="admin-logged-badge" class="text-[10px] font-mono text-emerald-400 uppercase tracking-widest hidden"></span>
+</div>
+<div class="flex items-center space-x-2">
+<button onclick="logout()" class="w-9 h-9 rounded-xl bg-forest-900 border border-emerald-900/30 text-emerald-400 hover:text-white flex items-center justify-center text-xs"><i class="fa-solid fa-power-off"></i></button>
+</div>
+</header>
+<div id="admin-sidebar-overlay" class="fixed inset-0 bg-black/70 z-40 hidden opacity-0 transition-opacity"></div>
+<aside id="admin-sidebar" class="fixed top-0 left-0 h-full w-72 bg-forest-950 border-r border-forest-900 z-50 transform -translate-x-full sidebar-transition flex flex-col">
+<div class="p-4 border-b border-forest-900 flex items-center justify-between"><span class="text-[10px] font-bold text-emerald-400 tracking-wider uppercase"></span><button id="admin-close-sidebar-btn" class="text-emerald-400 text-xs"><i class="fa-solid fa-xmark"></i></button></div>
+<nav class="flex-1 p-3 space-y-1 text-xs">
+</nav>
+</aside>
+<main class="flex-1 p-6 flex items-center justify-center">
+<div id="initial-admin-state" class="hidden text-center text-slate-500 text-xs font-mono"></div>
+<div id="admin-users-section" class="admin-section hidden w-full max-w-md bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Gestão de Usuários</h2>
+<form onsubmit="handleAddNewUser(event)" class="space-y-2.5 bg-black/30 p-3.5 rounded-xl border border-emerald-900/20">
+<div class="grid grid-cols-3 gap-2">
+<input type="text" id="new-username" placeholder="Usuário" class="bg-black/50 border border-emerald-900/40 rounded-lg px-3 py-1.5 text-white text-xs font-mono focus:outline-none" required>
+<input type="text" id="new-userpass" placeholder="Senha" class="bg-black/50 border border-emerald-900/40 rounded-lg px-3 py-1.5 text-white text-xs font-mono focus:outline-none" required>
+<select id="new-role" class="bg-black/50 border border-emerald-900/40 rounded-lg px-2 py-1.5 text-white text-xs font-mono focus:outline-none"><option value="Operador">Operador</option><option value="Admin">Admin</option></select>
+</div>
+<button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-1.5 rounded-lg text-xs">Adicionar</button>
+</form>
+<div class="space-y-1.5 max-h-40 overflow-y-auto" id="users-list-container"></div>
+</div>
+<div id="admin-social-section" class="admin-section hidden w-full max-w-md bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Canais de Login</h2>
+<form onsubmit="handleAddNewSocial(event)" class="space-y-2.5 bg-black/30 p-3.5 rounded-xl border border-emerald-900/20">
+<div class="grid grid-cols-2 gap-2"><input type="text" id="social-name" placeholder="Nome" class="bg-black/50 border border-emerald-900/40 rounded-lg px-3 py-1.5 text-white text-xs font-mono focus:outline-none" required><input type="text" id="social-icon" placeholder="Ícone (fa-brands...)" class="bg-black/50 border border-emerald-900/40 rounded-lg px-3 py-1.5 text-white text-xs font-mono focus:outline-none" required></div>
+<input type="url" id="social-link" placeholder="URL" class="w-full bg-black/50 border border-emerald-900/40 rounded-lg px-3 py-1.5 text-white text-xs font-mono focus:outline-none" required>
+<div class="flex items-center justify-between text-xs"><label class="flex items-center space-x-1.5 cursor-pointer"><input type="checkbox" id="social-visible" checked class="rounded bg-black border-emerald-900 text-emerald-500"><span>Visível</span></label><button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-black font-bold px-3 py-1.5 rounded-lg">Salvar</button></div>
+</form>
+<div class="space-y-1.5 max-h-40 overflow-y-auto" id="social-list-container"></div>
+</div>
+<div id="admin-ai-qa-section" class="admin-section hidden w-full max-w-md bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Regras de IA</h2>
+<form onsubmit="handleAddNewQA(event)" class="space-y-2.5 bg-black/30 p-3.5 rounded-xl border border-emerald-900/20">
+<input type="text" id="qa-trigger" placeholder="Gatilho / Palavra-chave" class="w-full bg-black/50 border border-emerald-900/40 rounded-lg px-3 py-1.5 text-white text-xs font-mono focus:outline-none" required>
+<textarea id="qa-response" rows="2" class="w-full bg-black/50 border border-emerald-900/40 rounded-lg p-2.5 text-white text-xs font-mono focus:outline-none" placeholder="Resposta..." required></textarea>
+<button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-1.5 rounded-lg text-xs">Adicionar</button>
+</form>
+<div class="space-y-1.5 max-h-40 overflow-y-auto" id="qa-list-container"></div>
+</div>
+</main>
+</div>
+
+<div id="main-app" class="hidden flex-1 flex flex-col min-h-screen bg-forest-950">
+<header class="bg-forest-950/80 border-b border-forest-900 px-5 py-3.5 flex items-center justify-between sticky top-0 z-40">
+<div class="flex items-center space-x-3">
+<button id="menu-btn" class="w-9 h-9 rounded-xl bg-forest-900 border border-emerald-900/30 text-emerald-400 hover:text-white flex items-center justify-center text-xs"><i class="fa-solid fa-bars"></i></button>
+<span id="user-logged-badge" class="text-[10px] font-mono text-emerald-400 uppercase tracking-widest hidden"></span>
+</div>
+<div class="flex items-center space-x-2">
+<button onclick="logout()" class="w-9 h-9 rounded-xl bg-forest-900 border border-emerald-900/30 text-emerald-400 hover:text-white flex items-center justify-center text-xs"><i class="fa-solid fa-power-off"></i></button>
+</div>
+</header>
+<div id="sidebar-overlay" class="fixed inset-0 bg-black/70 z-40 hidden opacity-0 transition-opacity"></div>
+<aside id="sidebar" class="fixed top-0 left-0 h-full w-72 bg-forest-950 border-r border-forest-900 z-50 transform -translate-x-full sidebar-transition flex flex-col">
+<div class="p-4 border-b border-forest-900 flex items-center justify-between">
+<button onclick="openNotifications()" class="w-8 h-8 rounded-xl bg-forest-900 border border-emerald-900/40 flex items-center justify-center text-emerald-400 hover:text-white text-xs" title="Notificações"><i class="fa-solid fa-bell"></i></button>
+<button id="close-sidebar-btn" class="text-emerald-400 text-xs"><i class="fa-solid fa-xmark"></i></button></div>
+<nav class="flex-1 p-3 space-y-1 text-xs overflow-y-auto">
+<button onclick="openDirectCpf()" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-id-card text-emerald-400 w-4"></i><span>CPF</span></button>
+<button onclick="selectCategory('CONSULTA DE CNPJ','cnpj-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-building text-emerald-400 w-4"></i><span>CNPJ</span></button>
+<button onclick="selectCategory('CONSULTA VEICULAR','vehicle-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-car text-emerald-400 w-4"></i><span>Veicular</span></button>
+<button onclick="selectCategory('CONSULTA DE IMEI','imei-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-mobile-screen text-emerald-400 w-4"></i><span>IMEI</span></button>
+<button onclick="selectCategory('CONSULTA DE TELEFONE','phone-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-phone text-emerald-400 w-4"></i><span>Telefone</span></button>
+<button onclick="selectCategory('CONSULTA DE USUÁRIO','user-search-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-users text-emerald-400 w-4"></i><span>Usuário</span></button>
+<button onclick="selectCategory('CONSULTA DE E-MAIL','email-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-envelope text-emerald-400 w-4"></i><span>E-mail</span></button>
+<button onclick="selectCategory('CONSULTA DE CEP','cep-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-map-location-dot text-emerald-400 w-4"></i><span>CEP</span></button>
+<button onclick="selectCategory('CONSULTA DE IP','ip-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-globe text-emerald-400 w-4"></i><span>IP</span></button>
+<button onclick="selectCategory('GERADOR DE CPF','generate-data-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-database text-emerald-400 w-4"></i><span>Gerador CPF</span></button>
+<button onclick="selectCategory('GERADOR DE SENHAS','password-section')" class="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-slate-300 hover:bg-forest-900 hover:text-white"><i class="fa-solid fa-key text-emerald-400 w-4"></i><span>Gerador Senha</span></button>
+</nav>
+</aside>
+<main class="flex-1 flex flex-col items-center justify-center p-6 space-y-4">
+<div id="initial-blank-state" class="hidden text-center text-slate-500 text-xs font-mono"></div>
+<div id="cnpj-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta CNPJ</h2>
+<form onsubmit="handleCnpjSearch(event)" class="space-y-3"><input type="text" id="cnpj-input" placeholder="00.000.000/0001-00" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="vehicle-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta Veicular</h2>
+<form onsubmit="handleVehicleSearch(event)" class="space-y-3"><input type="text" id="vehicle-input" placeholder="ABC1D23" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs uppercase font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="imei-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta IMEI</h2>
+<form onsubmit="handleImeiSearch(event)" class="space-y-3"><input type="text" id="imei-input" placeholder="351312510444114" maxlength="15" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="phone-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta Telefone</h2>
+<form onsubmit="handlePhoneSearch(event)" class="space-y-3"><input type="text" id="phone-input" placeholder="(00) 00000-0000" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="user-search-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta Usuário</h2>
+<form onsubmit="handleUserSearch(event)" class="space-y-3"><input type="text" id="user-input" placeholder="username" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="email-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta E-mail</h2>
+<form onsubmit="handleEmailSearch(event)" class="space-y-3"><input type="email" id="email-input" placeholder="exemplo@dominio.com" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="cep-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta CEP</h2>
+<form onsubmit="handleCepSearch(event)" class="space-y-3"><input type="text" id="cep-input" placeholder="00000-000" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="ip-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Consulta IP</h2>
+<form onsubmit="handleIpSearch(event)" class="space-y-3"><input type="text" id="ip-input" placeholder="8.8.8.8" class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs font-mono focus:outline-none" required><button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-2.5 rounded-xl text-xs">Consultar</button></form>
+</div>
+<div id="generate-data-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Gerador de CPF</h2>
+<div class="flex space-x-2"><input type="text" id="cpf-single-input" readonly class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-emerald-400 font-mono text-xs focus:outline-none"><button type="button" onclick="copyToClipboard('cpf-single-input')" class="bg-forest-800 hover:bg-forest-700 text-emerald-400 px-3 rounded-xl text-xs" title="Copiar"><i class="fa-solid fa-copy"></i></button><button type="button" onclick="generateSingleCpf()" class="bg-emerald-500 hover:bg-emerald-400 text-black px-3.5 rounded-xl text-xs" title="Gerar"><i class="fa-solid fa-rotate"></i></button></div>
+</div>
+<div id="password-section" class="search-section hidden w-full max-w-sm bg-forest-900/40 border border-emerald-900/30 rounded-2xl p-6 space-y-4">
+<h2 class="text-xs font-bold text-white uppercase tracking-wider">Gerador de Senhas</h2>
+<div class="flex space-x-2"><input type="text" id="password-output" readonly class="w-full bg-black/50 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-emerald-400 font-mono text-xs focus:outline-none"><button type="button" onclick="copyToClipboard('password-output')" class="bg-forest-800 hover:bg-forest-700 text-emerald-400 px-3 rounded-xl text-xs" title="Copiar"><i class="fa-solid fa-copy"></i></button><button type="button" onclick="generatePassword()" class="bg-emerald-500 hover:bg-emerald-400 text-black px-3.5 rounded-xl text-xs" title="Gerar"><i class="fa-solid fa-rotate"></i></button></div>
+</div>
+<div id="search-result-box" class="hidden w-full max-w-sm bg-black/80 border border-emerald-500/30 rounded-2xl p-5 space-y-2 animate-fade-in">
+<div id="result-header" class="flex items-center justify-between border-b border-emerald-900/30 pb-2"><span id="result-title" class="text-[10px] font-bold text-emerald-400 uppercase font-mono">RESULTADO</span></div>
+<div id="result-content" class="text-xs font-mono text-slate-300 space-y-1 max-h-56 overflow-y-auto"></div>
+</div>
+</main>
+</div>
+
+<!-- Botão Flutuante da IA -->
+<div id="ai-floating-widget" class="fixed bottom-5 right-5 z-50 hidden">
+<button onclick="openAiFullScreen()" id="ai-fab-btn" class="w-12 h-12 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold shadow-lg flex items-center justify-center text-xs font-mono">AI</button>
+</div>
+
+<!-- Tela Cheia Isolada Exclusiva para a IA -->
+<div id="ai-fullscreen-view" class="hidden fixed inset-0 bg-forest-950 z-50 flex flex-col font-mono text-xs animate-fade-in">
+<header class="bg-forest-950 border-b border-forest-900 px-5 py-3.5 flex items-center justify-between">
+<div class="flex items-center space-x-3">
+<button onclick="toggleAiMenu()" class="w-9 h-9 rounded-xl bg-forest-900 border border-emerald-900/30 text-emerald-400 hover:text-white flex items-center justify-center text-xs"><i class="fa-solid fa-bars"></i></button>
+<span class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">Chat AI</span>
+</div>
+<button onclick="closeAiFullScreen()" class="w-9 h-9 rounded-xl bg-forest-900 border border-emerald-900/30 text-slate-400 hover:text-white flex items-center justify-center text-xs" title="Fechar Chat"><i class="fa-solid fa-xmark"></i></button>
+</header>
+
+<div class="flex-1 relative flex overflow-hidden">
+<!-- Menu Lateral Deslizante Interno da IA -->
+<div id="ai-sidebar-menu" class="absolute top-0 left-0 h-full w-72 bg-forest-950 border-r border-forest-900 z-30 transform -translate-x-full sidebar-transition flex flex-col p-4 space-y-3 shadow-2xl">
+<div class="flex items-center justify-between border-b border-forest-900 pb-3">
+<span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Menu</span>
+<button onclick="toggleAiMenu()" class="text-emerald-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
+</div>
+<button onclick="startNewChat()" class="w-full text-left bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 px-3 py-2 rounded-xl flex items-center space-x-2.5 font-bold text-xs"><i class="fa-solid fa-plus text-xs"></i><span>Novo Chat</span></button>
+<div class="border-t border-forest-900 pt-2 flex-1 flex flex-col space-y-1.5 overflow-hidden">
+<span class="text-[9px] text-emerald-500/70 uppercase font-bold px-1">Conversas</span>
+<div id="ai-conversations-list" class="space-y-1 flex-1 overflow-y-auto pr-1"></div>
+</div>
+</div>
+<div id="ai-sidebar-overlay" onclick="toggleAiMenu()" class="absolute inset-0 bg-black/70 z-20 hidden opacity-0 transition-opacity"></div>
+
+<!-- Área de Mensagens e Input do Chat -->
+<div class="flex-1 flex flex-col bg-black/20 overflow-hidden">
+<div id="ai-chat-messages" class="p-4 flex-1 overflow-y-auto space-y-3 text-[11px] flex flex-col select-text"></div>
+<div id="ai-teaching-box" class="hidden bg-emerald-950/40 border-t border-emerald-900/30 p-3 space-y-2"><input type="text" id="ai-teach-input" placeholder="Resposta para cadastrar..." class="w-full bg-black/60 border border-emerald-900/40 rounded-lg px-3 py-2 text-white text-xs focus:outline-none" onkeypress="handleTeachKeyPress(event)"><button onclick="saveAiKnowledge()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold py-1.5 rounded-lg text-xs">Salvar</button></div>
+<div class="p-3 bg-black/50 border-t border-emerald-900/30 flex items-center space-x-2">
+<input type="file" id="ai-file-input" class="hidden" onchange="handleFileAttachment(event)">
+<input type="text" id="ai-chat-input" placeholder="Digite sua pergunta..." class="flex-1 bg-black/70 border border-emerald-900/40 rounded-xl px-3.5 py-2.5 text-white text-xs focus:outline-none" onkeypress="handleAiKeyPress(event)">
+<button type="button" onclick="document.getElementById('ai-file-input').click()" class="bg-forest-800 hover:bg-forest-700 text-emerald-400 px-3.5 py-2.5 rounded-xl text-xs" title="Anexar arquivo"><i class="fa-solid fa-paperclip"></i></button>
+<button onclick="sendAiMessage()" class="bg-emerald-500 hover:bg-emerald-400 text-black px-4 py-2.5 rounded-xl font-bold"><i class="fa-solid fa-paper-plane text-[10px]"></i></button>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+const ADMIN_PASS = "123456";
+const DEFAULT_USERS=[{username:"admin",password:"123456",role:"Master",active:true},{username:"operador1",password:"123",role:"Operador",active:true}];
+let managedUsers=DEFAULT_USERS,
+socialLinks=[{name:"Telegram",icon:"fa-brands fa-telegram",link:"https://telegram.org",visible:true},{name:"WhatsApp",icon:"fa-brands fa-whatsapp",link:"https://whatsapp.com",visible:true}],
+aiQaRules=[{trigger:"ajuda",response:"Suporte completo a consultas cadastrais."},{trigger:"suporte",response:"Contate o administrador master."}],
+lastUnknownQuestion="",
+chatHistorySession = [],
+conversationsList = [],
+currentConversationId = null;
+
+function escapeHtml(str){return String(str).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+window.addEventListener('DOMContentLoaded',()=>{renderUsersList();renderSocialList();renderLoginSocialIcons();renderQAList();generateSingleCpf();generatePassword();let u=JSON.parse(sessionStorage.getItem('ls_current_session'));if(u)applySessionUI(u);else document.getElementById('login-screen').classList.remove('hidden')});
+function applySessionUI(user){let ls=document.getElementById('login-screen');ls.classList.add('hidden');document.getElementById('ai-floating-widget').classList.remove('hidden');if(user.role==='Master'||user.role==='Admin'){document.getElementById('admin-app').classList.remove('hidden');document.getElementById('main-app').classList.add('hidden');}else{document.getElementById('main-app').classList.remove('hidden');document.getElementById('admin-app').classList.add('hidden');}}
+function handleLogin(e){e.preventDefault();let u=document.getElementById('login-user').value.trim(),p=document.getElementById('login-pass').value.trim(),err=document.getElementById('login-error');if(u.toLowerCase()==='admin'&&p!==ADMIN_PASS){err.classList.remove('hidden');document.getElementById('login-pass').value='';return}err.classList.add('hidden');let role=(u.toLowerCase()==='admin')?'Master':'Operador';let found=managedUsers.find(acc=>acc.username.toLowerCase()===u.toLowerCase());let sessionUser=found||{username:u,password:p,role:role,active:true};sessionStorage.setItem('ls_current_session',JSON.stringify(sessionUser));applySessionUI(sessionUser)}
+function logout(){sessionStorage.removeItem('ls_current_session');location.reload()}
+function handleAddNewQA(e){e.preventDefault();let t=document.getElementById('qa-trigger').value.trim().toLowerCase(),r=document.getElementById('qa-response').value.trim();if(!t||!r)return;aiQaRules.push({trigger:t,response:r});document.getElementById('qa-trigger').value='';document.getElementById('qa-response').value='';renderQAList()}
+function deleteQA(i){aiQaRules.splice(i,1);renderQAList()}
+function renderQAList(){let c=document.getElementById('qa-list-container');if(!c)return;c.innerHTML='';aiQaRules.forEach((q,i)=>{c.innerHTML+=`<div class="flex items-center justify-between bg-black/40 px-3 py-2 rounded-xl border border-emerald-900/20 text-xs font-mono"><div class="overflow-hidden pr-2"><span class="text-emerald-400 font-bold">${escapeHtml(q.trigger)}</span><p class="text-slate-400 text-[10px] truncate">${escapeHtml(q.response)}</p></div><button onclick="deleteQA(${i})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></div>`})}
+
+function openAiFullScreen(){
+  document.getElementById('ai-fullscreen-view').classList.remove('hidden');
+}
+
+function closeAiFullScreen(){
+  document.getElementById('ai-fullscreen-view').classList.add('hidden');
+}
+
+function toggleAiMenu(){
+  let asb = document.getElementById('ai-sidebar-menu');
+  let asbo = document.getElementById('ai-sidebar-overlay');
+  let isOpen = asb.classList.contains('translate-x-0');
+  if(isOpen){
+    asb.classList.remove('translate-x-0');
+    asb.classList.add('-translate-x-full');
+    asbo.classList.add('hidden');
+    asbo.classList.remove('opacity-100');
+  } else {
+    asb.classList.remove('-translate-x-full');
+    asb.classList.add('translate-x-0');
+    asbo.classList.remove('hidden');
+    setTimeout(()=>asbo.classList.add('opacity-100'),10);
+    renderConversationsSidebar();
+  }
+}
+
+function startNewChat(){
+  if(chatHistorySession.length > 0 && currentConversationId === null) {
+    let title = chatHistorySession[0].content.substring(0, 22) + "...";
+    conversationsList.unshift({id: Date.now(), title: title, messages: [...chatHistorySession]});
+  }
+  chatHistorySession = [];
+  currentConversationId = null;
+  document.getElementById('ai-chat-messages').innerHTML = '';
+  toggleAiMenu();
+}
+
+function renderConversationsSidebar(){
+  let cList = document.getElementById('ai-conversations-list');
+  if(!cList) return;
+  if(conversationsList.length === 0) {
+    cList.innerHTML = `<div class="text-[10px] text-slate-500 px-1 py-1 font-mono">Nenhuma conversa.</div>`;
+    return;
+  }
+  cList.innerHTML = '';
+  conversationsList.forEach((conv)=>{
+    cList.innerHTML += `<button onclick="loadConversation(${conv.id})" class="w-full text-left bg-black/40 hover:bg-forest-900 text-slate-300 px-3 py-2 rounded-xl truncate text-xs font-mono flex items-center justify-between"><span class="truncate">${escapeHtml(conv.title)}</span><i class="fa-solid fa-chevron-right text-[9px] text-emerald-400"></i></button>`;
+  });
+}
+
+function loadConversation(id){
+  let found = conversationsList.find(c => c.id === id);
+  if(found) {
+    if(chatHistorySession.length > 0 && currentConversationId === null) {
+      conversationsList.unshift({id: Date.now(), title: chatHistorySession[0].content.substring(0, 22) + "...", messages: [...chatHistorySession]});
+    }
+    currentConversationId = found.id;
+    chatHistorySession = [...found.messages];
+    let mc = document.getElementById('ai-chat-messages');
+    mc.innerHTML = '';
+    chatHistorySession.forEach(msg => {
+      if(msg.role === 'user') {
+        mc.innerHTML += `<div class="bg-emerald-950/50 p-2.5 rounded-xl border border-emerald-500/20 text-white self-end max-w-[85%] select-text" style="overflow-wrap: anywhere;">${escapeHtml(msg.content)}</div>`;
+      } else {
+        mc.innerHTML += `<div class="bg-black/40 p-2.5 rounded-xl border border-emerald-900/20 text-emerald-400 self-start max-w-[85%] select-text font-mono relative flex flex-col space-y-1.5" style="overflow-wrap: anywhere;"><div>${msg.content}</div></div>`;
+      }
+    });
+    mc.scrollTop = mc.scrollHeight;
+  }
+  toggleAiMenu();
+}
+
+function handleAiKeyPress(e){if(e.key==='Enter')sendAiMessage()}
+function handleTeachKeyPress(e){if(e.key==='Enter')saveAiKnowledge()}
+
+function copyContent(btnElement) {
+  let contentDiv = btnElement.previousElementSibling;
+  if(contentDiv) {
+    navigator.clipboard.writeText(contentDiv.innerText).then(()=>{
+      let icon = btnElement.querySelector('i');
+      icon.className = "fa-solid fa-check text-emerald-400";
+      setTimeout(()=>{ icon.className = "fa-solid fa-copy"; }, 1500);
+    });
+  }
+}
+
+function appendAiMessageWithTyping(htmlText, isFast = false) {
+  let mc = document.getElementById('ai-chat-messages');
+  let msgDiv = document.createElement('div');
+  msgDiv.className = "bg-black/40 p-2.5 rounded-xl border border-emerald-900/20 text-emerald-400 self-start max-w-[85%] select-text font-mono relative flex flex-col space-y-1.5";
+  msgDiv.style.overflowWrap = "anywhere";
+  mc.appendChild(msgDiv);
+  mc.scrollTop = mc.scrollHeight;
+
+  chatHistorySession.push({role: 'assistant', content: htmlText});
+
+  if (htmlText.includes('<pre>') || htmlText.includes('<br>')) {
+    msgDiv.innerHTML = `${htmlText}<button onclick="copyContent(this)" class="self-end bg-forest-900 hover:bg-forest-800 text-emerald-400 w-7 h-7 rounded-lg border border-emerald-900/40 flex items-center justify-center cursor-pointer mt-1" title="Copiar"><i class="fa-solid fa-copy text-[11px]"></i></button>`;
+    mc.scrollTop = mc.scrollHeight;
+    return;
+  }
+
+  let i = 0;
+  let batchSize = isFast ? Math.max(1, Math.floor(htmlText.length / 30)) : 1;
+  let speed = isFast ? 10 : 15;
+
+  let textSpan = document.createElement('div');
+  msgDiv.appendChild(textSpan);
+
+  let copyBtnHtml = document.createElement('button');
+  copyBtnHtml.className = "self-end bg-forest-900 hover:bg-forest-800 text-emerald-400 w-7 h-7 rounded-lg border border-emerald-900/40 flex items-center justify-center cursor-pointer mt-1";
+  copyBtnHtml.title = "Copiar";
+  copyBtnHtml.innerHTML = `<i class="fa-solid fa-copy text-[11px]"></i>`;
+  copyBtnHtml.onclick = function() { copyContent(this); };
+
+  function typeWriter() {
+    if (i < htmlText.length) {
+      let chunk = htmlText.substr(i, batchSize);
+      textSpan.innerHTML += escapeHtml(chunk);
+      i += batchSize;
+      mc.scrollTop = mc.scrollHeight;
+      setTimeout(typeWriter, speed);
+    } else {
+      msgDiv.appendChild(copyBtnHtml);
+      mc.scrollTop = mc.scrollHeight;
+    }
+  }
+  typeWriter();
+}
+
+function handleFileAttachment(e){
+  let file=e.target.files[0];
+  if(!file)return;
+  let mc=document.getElementById('ai-chat-messages');
+  
+  let reader = new FileReader();
+  reader.onload = function(evt) {
+    let content = evt.target.result;
+    let responseText = "";
+    if(file.type.includes("text") || file.name.endsWith(".txt") || file.name.endsWith(".json") || file.name.endsWith(".csv") || file.name.endsWith(".js") || file.name.endsWith(".html")) {
+      responseText = `<pre class="p-1 text-[11px] text-emerald-400 overflow-x-auto whitespace-pre-wrap select-text">${escapeHtml(content)}</pre>`;
+    } else {
+      responseText = `<pre class="p-1 text-[11px] text-emerald-400 overflow-x-auto whitespace-pre-wrap select-text">[Arquivo binário: ${escapeHtml(file.name)} - ${file.size} bytes]</pre>`;
+    }
+    setTimeout(()=>{
+      appendAiMessageWithTyping(responseText, true);
+    }, 100);
+  };
+  reader.readAsText(file);
+  e.target.value='';
+  mc.scrollTop=mc.scrollHeight;
+}
+
+async function translateText(textToTranslate, targetLangPair) {
+  try {
+    let res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(textToTranslate)}&langpair=${targetLangPair}`);
+    let data = await res.json();
+    if (data && data.responseData && data.responseData.translatedText) {
+      return data.responseData.translatedText;
+    }
+  } catch (e) {}
+  return "Não foi possível traduzir o texto no momento.";
+}
+
+async function sendAiMessage(){
+  let inf=document.getElementById('ai-chat-input'),mc=document.getElementById('ai-chat-messages'),tb=document.getElementById('ai-teaching-box'),um=inf.value.trim();
+  if(!um)return;
+  mc.innerHTML+=`<div class="bg-emerald-950/50 p-2.5 rounded-xl border border-emerald-500/20 text-white self-end max-w-[85%] select-text" style="overflow-wrap: anywhere;">${escapeHtml(um)}</div>`;
+  chatHistorySession.push({role: 'user', content: um});
+  inf.value='';tb.classList.add('hidden');mc.scrollTop=mc.scrollHeight;
+
+  let rawText = um.toLowerCase();
+
+  const langMap = {
+    "en": "pt|en",
+    "es": "pt|es",
+    "it": "pt|it",
+    "de": "pt|de",
+    "ja": "pt|ja",
+    "zh": "pt|zh",
+    "pt": "en|pt"
+  };
+
+  for (let prefix in langMap) {
+    if (rawText.startsWith(prefix + " ") || rawText === prefix || rawText.includes("traduzir para " + prefix)) {
+      let regex = new RegExp(`^(${prefix}\\s+|traduzir para\\s+${prefix}:?|translate to\\s+${prefix}:?)`, 'i');
+      let textClean = um.replace(regex, '').trim();
+      if ((!textClean || rawText === prefix) && chatHistorySession.length >= 2) {
+        textClean = chatHistorySession[chatHistorySession.length - 2].content;
+      }
+      if (textClean) {
+        let translated = await translateText(textClean, langMap[prefix]);
+        appendAiMessageWithTyping(translated, false);
+        return;
+      }
+    }
+  }
+
+  setTimeout(()=>{
+    let mathResult = null;
+
+    try {
+      let cleanExpr = rawText
+        .replace(/mais/g, '+')
+        .replace(/menos/g, '-')
+        .replace(/vezes|multiplicado por|x/g, '*')
+        .replace(/dividido por|por|÷/g, '/')
+        .replace(/=/g, '')
+        .replace(/\s+/g, '');
+
+      if (/^[0-9+\-*/().]+$/.test(cleanExpr) && /[0-9]/.test(cleanExpr)) {
+        mathResult = Function('"use strict";return (' + cleanExpr + ')')();
+      }
+    } catch(err) {
+      mathResult = null;
+    }
+
+    if (mathResult !== null && !isNaN(mathResult)) {
+      appendAiMessageWithTyping(`Resultado: ${um} = ${mathResult}`, false);
+      return;
+    }
+
+    let lastAsstMsg = chatHistorySession.length >= 2 ? chatHistorySession[chatHistorySession.length - 1].content.toLowerCase() : "";
+
+    if ((rawText.includes("isso") || rawText.includes("anterior") || rawText.includes("sobre")) && lastAsstMsg) {
+      appendAiMessageWithTyping(`Analisando sua pergunta com base na resposta anterior ("${lastAsstMsg.substring(0, 40)}..."): Contexto mantido e entendido!`, false);
+      return;
+    }
+
+    let lum = rawText.replace(/\s+/g, '');
+    let fr=null;
+    for(let r of aiQaRules){if(lum.includes(r.trigger)){fr=r.response;break}}
+    let session=JSON.parse(sessionStorage.getItem('ls_current_session'))||{},isAdmin=session.role==='Master'||session.role==='Admin';
+    if(fr){
+      appendAiMessageWithTyping(fr, false);
+    }else{
+      if(isAdmin){
+        lastUnknownQuestion=um.toLowerCase();
+        mc.innerHTML+=`<div class="bg-rose-950/30 p-2.5 rounded-xl border border-rose-900/40 text-rose-300 self-start max-w-[85%] select-text">Sem resposta. Cadastre abaixo:</div>`;
+        tb.classList.remove('hidden');
+      }else{
+        appendAiMessageWithTyping("Sem resposta disponível.", false);
+      }
+    }
+    mc.scrollTop=mc.scrollHeight;
+  },300);
+}
+
+function saveAiKnowledge(){let ti=document.getElementById('ai-teach-input'),mc=document.getElementById('ai-chat-messages'),tb=document.getElementById('ai-teaching-box'),nr=ti.value.trim();if(!nr||!lastUnknownQuestion)return;aiQaRules.push({trigger:lastUnknownQuestion,response:nr});renderQAList();mc.innerHTML+=`<div class="bg-emerald-900/20 p-2.5 rounded-xl border border-emerald-500/20 text-emerald-400 self-start max-w-[85%] select-text" style="overflow-wrap: anywhere;">Salvo: "${escapeHtml(nr)}"</div>`;ti.value='';lastUnknownQuestion="";tb.classList.add('hidden');mc.scrollTop=mc.scrollHeight}
+function handleAddNewUser(e){e.preventDefault();let un=document.getElementById('new-username').value.trim(),up=document.getElementById('new-userpass').value.trim(),ur=document.getElementById('new-role').value;if(!un||!up)return;if(managedUsers.some(u=>u.username.toLowerCase()===un.toLowerCase()))return;managedUsers.push({username:un,password:up,role:ur,active:true});document.getElementById('new-username').value='';document.getElementById('new-userpass').value='';renderUsersList()}
+function toggleUserStatus(i){if(managedUsers[i].role==='Master')return;managedUsers[i].active=managedUsers[i].active===false?true:false;renderUsersList()}
+function deleteUser(i){if(managedUsers[i].role==='Master')return;managedUsers.splice(i,1);renderUsersList()}
+function renderUsersList(){let c=document.getElementById('users-list-container');if(!c)return;c.innerHTML='';managedUsers.forEach((u,i)=>{let isActive=u.active!==false;c.innerHTML+=`<div class="flex items-center justify-between bg-black/40 px-3 py-2 rounded-xl border border-emerald-900/20 text-xs font-mono"><div><span class="text-white font-bold">${escapeHtml(u.username)}</span><span class="text-[9px] text-emerald-400 ml-1.5 bg-emerald-500/10 px-1.5 py-0.5 rounded">${escapeHtml(u.role)}</span><span class="text-[9px] text-slate-500 ml-1.5">(${escapeHtml(u.password)})</span></div>${u.role!=='Master'?`<div class="flex items-center space-x-2"><button onclick="toggleUserStatus(${i})" class="${isActive?'text-emerald-400':'text-slate-500'}"><i class="fa-solid ${isActive?'fa-toggle-on':'fa-toggle-off'}"></i></button><button onclick="deleteUser(${i})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></div>`:''}</div>`})}
+function handleAddNewSocial(e){e.preventDefault();let n=document.getElementById('social-name').value.trim(),ico=document.getElementById('social-icon').value.trim(),l=document.getElementById('social-link').value.trim(),v=document.getElementById('social-visible').checked;if(!n||!ico||!l)return;socialLinks.push({name:n,icon:ico,link:l,visible:v});document.getElementById('social-name').value='';document.getElementById('social-icon').value='';document.getElementById('social-link').value='';document.getElementById('social-visible').checked=true;renderSocialList();renderLoginSocialIcons()}
+function deleteSocial(i){socialLinks.splice(i,1);renderSocialList();renderLoginSocialIcons()}
+function toggleSocialVisibility(i){socialLinks[i].visible=!socialLinks[i].visible;renderSocialList();renderLoginSocialIcons()}
+function renderSocialList(){let c=document.getElementById('social-list-container');if(!c)return;c.innerHTML='';socialLinks.forEach((s,i)=>{c.innerHTML+=`<div class="flex items-center justify-between bg-black/40 px-3 py-2 rounded-xl border border-emerald-900/20 text-xs font-mono"><div class="flex items-center space-x-2"><i class="${escapeHtml(s.icon)} text-emerald-400"></i><span class="text-white font-bold">${escapeHtml(s.name)}</span></div><div class="flex items-center space-x-2"><button onclick="toggleSocialVisibility(${i})" class="text-emerald-400"><i class="fa-solid fa-eye${s.visible?'':'-slash'}"></i></button><button onclick="deleteSocial(${i})" class="text-rose-400"><i class="fa-solid fa-trash"></i></button></div></div>`})}
+function renderLoginSocialIcons(){let c=document.getElementById('login-social-container');if(!c)return;c.innerHTML='';let vl=socialLinks.filter(s=>s.visible);if(vl.length===0){c.style.display='none';return}c.style.display='flex';vl.forEach(s=>{c.innerHTML+=`<a href="${escapeHtml(s.link)}" target="_blank" rel="noopener noreferrer" class="w-8 h-8 rounded-xl bg-forest-900 border border-emerald-900/40 flex items-center justify-center text-emerald-400 hover:text-white"><i class="${escapeHtml(s.icon)} text-xs"></i></a>`})}
+const mb=document.getElementById('menu-btn'),csb=document.getElementById('close-sidebar-btn'),sb=document.getElementById('sidebar'),sbo=document.getElementById('sidebar-overlay'),scs=document.querySelectorAll('.search-section');
+function toggleSidebar(){let o=sb.classList.contains('translate-x-0');if(o){sb.classList.remove('translate-x-0');sb.classList.add('-translate-x-full');sbo.classList.add('hidden');sbo.classList.remove('opacity-100')}else{sb.classList.remove('-translate-x-full');sb.classList.add('translate-x-0');sbo.classList.remove('hidden');setTimeout(()=>sbo.classList.add('opacity-100'),10)}}
+if(mb)mb.addEventListener('click',toggleSidebar);if(csb)csb.addEventListener('click',toggleSidebar);if(sbo)sbo.addEventListener('click',toggleSidebar);
+const amb=document.getElementById('admin-menu-btn'),acsb=document.getElementById('admin-close-sidebar-btn'),asb=document.getElementById('admin-sidebar'),asbo=document.getElementById('admin-sidebar-overlay'),asecs=document.querySelectorAll('.admin-section');
+function toggleAdminSidebar(){let o=asb.classList.contains('translate-x-0');if(o){asb.classList.remove('translate-x-0');asb.classList.add('-translate-x-full');asbo.classList.add('hidden');asbo.classList.remove('opacity-100')}else{asb.classList.remove('-translate-x-full');asb.classList.add('translate-x-0');asbo.classList.remove('hidden');setTimeout(()=>asbo.classList.add('opacity-100'),10)}}
+if(amb)amb.addEventListener('click',toggleAdminSidebar);if(acsb)acsb.addEventListener('click',toggleAdminSidebar);if(asbo)asbo.addEventListener('click',toggleAdminSidebar);
+function selectAdminSection(id){asecs.forEach(s=>s.classList.add('hidden'));let t=document.getElementById(id);if(t)t.classList.remove('hidden');toggleAdminSidebar()}
+function selectCategory(n,id){scs.forEach(s=>s.classList.add('hidden'));document.getElementById('search-result-box').classList.add('hidden');let t=document.getElementById(id);if(t)t.classList.remove('hidden');toggleSidebar()}
+function showSearchResult(title,htmlContent){let box=document.getElementById('search-result-box');document.getElementById('result-header').classList.remove('hidden');document.getElementById('result-title').textContent=title;document.getElementById('result-content').innerHTML=htmlContent;box.className="hidden w-full max-w-sm bg-black/80 border border-emerald-500/30 rounded-2xl p-5 space-y-2 animate-fade-in";box.classList.remove('hidden')}
+function openDirectCpf(){window.open("https://servicos.receita.fazenda.gov.br/servicos/cpf/consultasituacao/ConsultaPublica.asp",'_blank','noopener,noreferrer');toggleSidebar()}
+function openNotifications(){scs.forEach(s=>s.classList.add('hidden'));document.getElementById('search-result-box').classList.add('hidden');document.getElementById('initial-blank-state').classList.add('hidden');let box=document.getElementById('search-result-box');document.getElementById('result-header').classList.add('hidden');document.getElementById('result-title').textContent="";document.getElementById('result-content').innerHTML="";box.className="w-full h-full flex-1 bg-forest-950 border-none rounded-none p-6 space-y-2 animate-fade-in flex flex-col justify-center items-center";box.classList.remove('hidden');toggleSidebar()}
+async function handleCnpjSearch(e){e.preventDefault();let raw=document.getElementById('cnpj-input').value.replace(/\D/g,'');if(raw.length!==14){showSearchResult("ERRO - CNPJ",`<p class="text-rose-400">CNPJ inválido (14 dígitos).</p>`);return}showSearchResult("CONSULTANDO...",`<p class="text-emerald-400">Buscando dados...</p>`);try{let res=await fetch(`https://brasilapi.com.br/api/cnpj/v1/${raw}`);if(!res.ok)throw new Error();let d=await res.json();showSearchResult(`CNPJ: ${escapeHtml(d.cnpj)}`,`<p><span class="text-emerald-500">Razão:</span> ${escapeHtml(d.razao_social||'-')}</p><p><span class="text-emerald-500">Situação:</span> ${escapeHtml(d.descricao_situacao_cadastral||'-')}</p><p><span class="text-emerald-500">Município/UF:</span> ${escapeHtml(d.municipio||'-')} / ${escapeHtml(d.uf||'-')}</p>`)}catch(err){showSearchResult("FALHA",`<p class="text-rose-400">Não foi possível carregar os dados.</p>`)}}
+function handleVehicleSearch(e){e.preventDefault();let v=document.getElementById('vehicle-input').value.trim().toUpperCase();if(v)window.open(`https://placafipe.com/placa/${encodeURIComponent(v)}`,'_blank','noopener,noreferrer')}
+function handleImeiSearch(e){e.preventDefault();let v=document.getElementById('imei-input').value.trim();if(v)window.open(`https://www.imei.info/pt/?imei=${encodeURIComponent(v)}`,'_blank','noopener,noreferrer')}
+function handlePhoneSearch(e){e.preventDefault();let v=document.getElementById('phone-input').value.trim();if(v)window.open(`https://fingerprint.to/demo?q=${encodeURIComponent(v)}&type=phone`,'_blank','noopener,noreferrer')}
+function handleUserSearch(e){e.preventDefault();let v=document.getElementById('user-input').value.trim();if(v)window.open(`https://fingerprint.to/demo?q=${encodeURIComponent(v)}&type=username`,'_blank','noopener,noreferrer')}
+function handleEmailSearch(e){e.preventDefault();let v=document.getElementById('email-input').value.trim();if(v)window.open(`https://fingerprint.to/demo`,'_blank','noopener,noreferrer')}
+async function handleCepSearch(e){e.preventDefault();let raw=document.getElementById('cep-input').value.replace(/\D/g,'');if(raw.length!==8){showSearchResult("ERRO - CEP",`<p class="text-rose-400">CEP inválido (8 dígitos).</p>`);return}showSearchResult("CONSULTANDO...",`<p class="text-emerald-400">Buscando endereço...</p>`);try{let res=await fetch(`https://viacep.com.br/ws/${raw}/json/`);let d=await res.json();if(d.erro)throw new Error();showSearchResult(`CEP: ${escapeHtml(d.cep)}`,`<p><span class="text-emerald-500">Logradouro:</span> ${escapeHtml(d.logradouro||'-')}</p><p><span class="text-emerald-500">Bairro:</span> ${escapeHtml(d.bairro||'-')}</p><p><span class="text-emerald-500">Cidade/UF:</span> ${escapeHtml(d.localidade||'-')} / ${escapeHtml(d.uf||'-')}</p>`)}catch(err){showSearchResult("FALHA",`<p class="text-rose-400">CEP não encontrado.</p>`)}}
+async function handleIpSearch(e){e.preventDefault();let ip=document.getElementById('ip-input').value.trim();if(!ip)return;showSearchResult("CONSULTANDO...",`<p class="text-emerald-400">Buscando IP...</p>`);try{let res=await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`);let d=await res.json();if(d.error)throw new Error();showSearchResult(`IP: ${escapeHtml(d.ip)}`,`<p><span class="text-emerald-500">Local:</span> ${escapeHtml(d.city||'-')} - ${escapeHtml(d.country_name||'-')}</p><p><span class="text-emerald-500">Provedor:</span> ${escapeHtml(d.org||'-')}</p>`)}catch(err){window.open(`https://ipinfo.io/${encodeURIComponent(ip)}`,'_blank','noopener,noreferrer')}}
+function generateSingleCpf(){let rnd=()=>Math.floor(Math.random()*9),n=Array.from({length:9},rnd);let d1=n.reduce((acc,val,idx)=>acc+val*(10-idx),0)%11;d1=d1<2?0:11-d1;let d2=[...n,d1].reduce((acc,val,idx)=>acc+val*(11-idx),0)%11;d2=d2<2?0:11-d2;document.getElementById('cpf-single-input').value=`${n.slice(0,3).join('')}.${n.slice(3,6).join('')}.${n.slice(6,9).join('')}-${d1}${d2}`}
+function generatePassword(){let chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#@!$%&",array=new Uint32Array(14);window.crypto.getRandomValues(array);let pass="";for(let i=0;i<14;i++)pass+=chars[array[i]%chars.length];document.getElementById('password-output').value=pass}
+function copyToClipboard(id){let el=document.getElementById(id);if(el)navigator.clipboard.writeText(el.value)}
+</script>
+</body>
+</html>
